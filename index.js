@@ -132,6 +132,23 @@ const battle = {
   initiated: false
 }
 
+// posición del jugador en pantalla mientras la cámara lo puede centrar
+const home = { x: player.position.x, y: player.position.y }
+
+// la cámara sigue al jugador, pero se detiene en los bordes del mapa
+function updateCamera() {
+  if (!image.width) return
+  const clamp = (value, min) => Math.min(0, Math.max(min, value))
+  const x = clamp(home.x - (player.position.x - background.position.x), canvas.width - image.width)
+  const y = clamp(home.y - (player.position.y - background.position.y), canvas.height - image.height)
+  const dx = x - background.position.x
+  const dy = y - background.position.y
+  ;[...movables, player].forEach((item) => {
+    item.position.x += dx
+    item.position.y += dy
+  })
+}
+
 // limita el juego a 60 cuadros por segundo en cualquier pantalla
 const FRAME = 1000 / 60
 let nextFrame = 0
@@ -140,6 +157,7 @@ function animate(time = 0) {
   const animationId = window.requestAnimationFrame(animate)
   if (time < nextFrame - 1) return
   nextFrame = Math.max(nextFrame + FRAME, time)
+  updateCamera()
   background.draw()
   boundaries.forEach((boundary) => {
     boundary.draw()
