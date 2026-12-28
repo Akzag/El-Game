@@ -99,7 +99,8 @@ class Monster extends Sprite {
       opacity: 0
     })
     audio.battle.stop()
-    audio.victory.play()
+    // la música de victoria solo suena si cae el enemigo
+    if (this.isEnemy) audio.victory.play()
   }
 
   attack({ attack, recipient, renderedSprites }) {
