@@ -71,6 +71,8 @@ function initBattle() {
             }
           })
         })
+        // el enemigo derrotado ya no contraataca
+        return
       }
 
       // enemy or enemy attacks right here
@@ -119,8 +121,12 @@ function initBattle() {
   })
 }
 
-function animateBattle() {
+let nextBattleFrame = 0
+
+function animateBattle(time = 0) {
   battleAnimationId = window.requestAnimationFrame(animateBattle)
+  if (time < nextBattleFrame - 1) return
+  nextBattleFrame = Math.max(nextBattleFrame + FRAME, time)
   battleBackground.draw()
    document.querySelector("#nombreEnemigo").innerHTML= enemy.name // nombre de enemigo 
   renderedSprites.forEach((sprite) => {
