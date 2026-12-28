@@ -132,8 +132,14 @@ const battle = {
   initiated: false
 }
 
-function animate() {
+// limita el juego a 60 cuadros por segundo en cualquier pantalla
+const FRAME = 1000 / 60
+let nextFrame = 0
+
+function animate(time = 0) {
   const animationId = window.requestAnimationFrame(animate)
+  if (time < nextFrame - 1) return
+  nextFrame = Math.max(nextFrame + FRAME, time)
   background.draw()
   boundaries.forEach((boundary) => {
     boundary.draw()
@@ -320,7 +326,7 @@ function animate() {
 
 let lastKey = ''
 window.addEventListener('keydown', (e) => {
-  switch (e.key) {
+  switch (e.key.toLowerCase()) {
     case 'w':
       keys.w.pressed = true
       lastKey = 'w'
@@ -343,7 +349,7 @@ window.addEventListener('keydown', (e) => {
 })
 
 window.addEventListener('keyup', (e) => {
-  switch (e.key) {
+  switch (e.key.toLowerCase()) {
     case 'w':
       keys.w.pressed = false
       break
