@@ -14,110 +14,132 @@ let renderedSprites
 let battleAnimationId
 let queue
 
+// la mochila se conserva entre batallas (se reinicia al recargar la página)
+const items = {
+  Potion: { name: 'Potion', heal: 30, amount: 3 }
+}
+
 function initBattle() {
   document.querySelector('#userInterface').style.display = 'block'
   document.querySelector('#dialogueBox').style.display = 'none'
   document.querySelector('#enemyHealthBar').style.width = '100%'
   document.querySelector('#playerHealthBar').style.width = '100%'
-  document.querySelector('#attacksBox').replaceChildren()
-    
- 
-  /////////////modificacion rand para colocar enemigos
-  const selectEnemy = [monsters.Draggle , monsters.Axo,];
-  const busca = selectEnemy [Math.floor(Math.random() * selectEnemy.length)];
-  //////////////////////
+
+  // enemigo al azar
+  const selectEnemy = [monsters.Draggle, monsters.Axo]
+  const busca = selectEnemy[Math.floor(Math.random() * selectEnemy.length)]
 
   enemy = new Monster(busca)
   emby = new Monster(monsters.Emby)
-  renderedSprites = [enemy, emby] 
- 
+  renderedSprites = [enemy, emby]
   queue = []
 
-  emby.attacks.forEach((attack) => {
+  showMainMenu()
+}
+
+// dibuja los botones del panel inferior
+function showMenu(options) {
+  const buttons = options.map((option) => {
     const button = document.createElement('button')
-    button.innerHTML = attack.name
-    document.querySelector('#attacksBox').append(button)
+    button.innerHTML = option.label
+    button.addEventListener('click', option.onClick)
+    button.addEventListener('mouseenter', () => {
+      const info = document.querySelector('#attackType')
+      info.innerHTML = option.info
+      info.style.color = option.color || 'black'
+    })
+    return button
   })
+  document.querySelector('#attacksBox').replaceChildren(...buttons)
+}
 
-  // our event listeners for our buttons (attack)
-  document.querySelectorAll('button').forEach((button) => {
-    button.addEventListener('click', (e) => {
-      const selectedAttack = attacks[e.currentTarget.innerHTML]
-      emby.attack({
-        attack: selectedAttack,
-        recipient: enemy,
-        renderedSprites
-      })
+function showMainMenu() {
+  showMenu([
+    ...emby.attacks.map((attack) => ({
+      label: attack.name,
+      info: attack.type,
+      color: attack.color,
+      onClick: () => useAttack(attack)
+    })),
+    { label: 'Items', info: 'Bag', onClick: showItemMenu },
+    { label: 'Run', info: 'Escape', onClick: runAway }
+  ])
+}
 
-      if (enemy.health <= 0) {
-        queue.push(() => {
-          enemy.faint()
-        })
-        queue.push(() => {
-          // fade back to black
-          gsap.to('#overlappingDiv', {
-            opacity: 1,
-            onComplete: () => {
-              cancelAnimationFrame(battleAnimationId)
-              animate()
-              document.querySelector('#userInterface').style.display = 'none'
+function showItemMenu() {
+  showMenu([
+    ...Object.values(items).map((item) => ({
+      label: item.name + ' x' + item.amount,
+      info: '+' + item.heal + ' HP',
+      color: 'green',
+      onClick: () => useItem(item)
+    })),
+    { label: 'Back', info: 'Bag', onClick: showMainMenu }
+  ])
+}
 
-              gsap.to('#overlappingDiv', {
-                opacity: 0
-              })
+function showMessage(text) {
+  const box = document.querySelector('#dialogueBox')
+  box.style.display = 'block'
+  box.innerHTML = text
+}
 
-              battle.initiated = false
-              audio.Map.play()
-            }
-          })
-        })
-        // el enemigo derrotado ya no contraataca
-        return
-      }
+function useAttack(attack) {
+  emby.attack({ attack, recipient: enemy, renderedSprites })
 
-      // enemy or enemy attacks right here
-      const randomAttack =
-        enemy.attacks[Math.floor(Math.random() * enemy.attacks.length)]
+  if (enemy.health <= 0) {
+    queue.push(() => enemy.faint())
+    queue.push(endBattle)
+    return
+  }
+  queueEnemyTurn()
+}
 
-      queue.push(() => {
-        enemy.attack({
-          attack: randomAttack,
-          recipient: emby,
-          renderedSprites
-        })
+function useItem(item) {
+  showMainMenu()
+  // si no se puede usar, no se pierde el turno
+  if (item.amount <= 0) return showMessage('No ' + item.name + ' left!')
+  if (emby.health >= 100) return showMessage('HP is already full!')
 
-        if (emby.health <= 0) {
-          queue.push(() => {
-            emby.faint()
-          })
+  item.amount--
+  emby.health = Math.min(100, emby.health + item.heal)
+  gsap.to('#playerHealthBar', { width: emby.health + '%' })
+  showMessage(emby.name + ' used a ' + item.name)
+  queueEnemyTurn()
+}
 
-          queue.push(() => {
-            // fade back to black
-            gsap.to('#overlappingDiv', {
-              opacity: 1,
-              onComplete: () => {
-                cancelAnimationFrame(battleAnimationId)
-                animate()
-                document.querySelector('#userInterface').style.display = 'none'
+function runAway() {
+  showMessage('You got away safely!')
+  audio.battle.stop()
+  queue.push(endBattle)
+}
 
-                gsap.to('#overlappingDiv', {
-                  opacity: 0
-                })
+function queueEnemyTurn() {
+  const randomAttack =
+    enemy.attacks[Math.floor(Math.random() * enemy.attacks.length)]
 
-                battle.initiated = false
-                audio.Map.play()
-              }
-            })
-          })
-        }
-      })
-    })
+  queue.push(() => {
+    enemy.attack({ attack: randomAttack, recipient: emby, renderedSprites })
 
-    button.addEventListener('mouseenter', (e) => {
-      const selectedAttack = attacks[e.currentTarget.innerHTML]
-      document.querySelector('#attackType').innerHTML = selectedAttack.type
-      document.querySelector('#attackType').style.color = selectedAttack.color
-    })
+    if (emby.health <= 0) {
+      queue.push(() => emby.faint())
+      queue.push(endBattle)
+    }
+  })
+}
+
+// fundido a negro y regreso al mapa
+function endBattle() {
+  gsap.to('#overlappingDiv', {
+    opacity: 1,
+    onComplete: () => {
+      cancelAnimationFrame(battleAnimationId)
+      animate()
+      document.querySelector('#userInterface').style.display = 'none'
+      gsap.to('#overlappingDiv', { opacity: 0 })
+      battle.initiated = false
+      audio.Map.play()
+    }
   })
 }
 
