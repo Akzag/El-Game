@@ -108,169 +108,81 @@ class Monster extends Sprite {
     document.querySelector('#dialogueBox').innerHTML =
       this.name + ' used ' + attack.name
 
-    let healthBar = '#enemyHealthBar'
-    if (this.isEnemy) healthBar = '#playerHealthBar'
-
-    let rotation = 1
-    if (this.isEnemy) rotation = -2.2
-
     recipient.health -= attack.damage
 
-    switch (attack.name) {
-      case 'Fireball':
-        audio.initFireball.play()
-        const fireballImage = new Image()
-        fireballImage.src = './img/powers/fireball.png'
-        const fireball = new Sprite({
-          position: {
-            x: this.position.x,
-            y: this.position.y
-          },
-          image: fireballImage,
-          frames: {
-            max: 4,
-            hold: 10
-          },
-          animate: true,
-          rotation
-        })
-        renderedSprites.splice(1, 0, fireball)
-        gsap.to(fireball.position, {
-          x: recipient.position.x,
-          y: recipient.position.y,
-          onComplete: () => {
-            // Enemy actually gets hit
-            audio.fireballHit.play()
-            gsap.to(healthBar, {
-              width: recipient.health + '%'
-            })
+    // cada tipo de animación se programa una sola vez
+    if (attack.animation === 'charge') this.charge(attack, recipient, renderedSprites)
+    else this.projectile(attack, recipient, renderedSprites)
+  }
 
-            gsap.to(recipient.position, {
-              x: recipient.position.x + 10,
-              yoyo: true,
-              repeat: 5,
-              duration: 0.08
-            })
+  // crea el dibujo del efecto a partir de los datos del ataque
+  createEffect(attack, position, rotation = 0) {
+    return new Sprite({
+      position,
+      image: { src: attack.image },
+      frames: { max: attack.frames, hold: 10 },
+      animate: true,
+      rotation
+    })
+  }
 
-            gsap.to(recipient, {
-              opacity: 0,
-              repeat: 5,
-              yoyo: true,
-              duration: 0.08
-            })
-            renderedSprites.splice(1, 1)
-          }
-        })
-      break
+  // barra de vida, sacudida y parpadeo del que recibe el golpe
+  hit(attack, recipient) {
+    audio[attack.hitSound].play()
+    gsap.to(this.isEnemy ? '#playerHealthBar' : '#enemyHealthBar', {
+      width: recipient.health + '%'
+    })
+    gsap.to(recipient.position, {
+      x: recipient.position.x + 10,
+      yoyo: true,
+      repeat: 5,
+      duration: 0.08
+    })
+    gsap.to(recipient, { opacity: 0, repeat: 5, yoyo: true, duration: 0.08 })
+  }
 
-      case 'Tackle':
-      const tl = gsap.timeline()
-      const smokelImage = new Image()
-      smokelImage.src = './img/powers/smoke.png'
-      const smoke = new Sprite({
-        position: {
-          x: recipient.position.x-35,
-          y: recipient.position.y-45
-        },
-        image: smokelImage,
-        frames: {
-          max: 6,
-          hold: 10
-        },
-        animate: true,
+  // algo que viaja desde el atacante hasta el objetivo
+  projectile(attack, recipient, renderedSprites) {
+    audio[attack.startSound].play()
+    const effect = this.createEffect(
+      attack,
+      { x: this.position.x, y: this.position.y },
+      this.isEnemy ? -2.2 : 1
+    )
+    renderedSprites.splice(1, 0, effect)
+
+    gsap.to(effect.position, {
+      x: recipient.position.x,
+      y: recipient.position.y,
+      onComplete: () => {
+        this.hit(attack, recipient)
+        renderedSprites.splice(1, 1)
+      }
+    })
+  }
+
+  // el atacante embiste y aparece un efecto sobre el objetivo
+  charge(attack, recipient, renderedSprites) {
+    const effect = this.createEffect(attack, {
+      x: recipient.position.x - 35,
+      y: recipient.position.y - 45
+    })
+    const distance = this.isEnemy ? -20 : 20
+    const startX = this.position.x
+
+    gsap
+      .timeline()
+      .to(this.position, { x: startX - distance })
+      .to(this.position, {
+        x: startX + distance * 2,
+        duration: 0.1,
+        onComplete: () => {
+          this.hit(attack, recipient)
+          renderedSprites.splice(1, 0, effect)
+          gsap.delayedCall(0.5, () => renderedSprites.splice(1, 1))
+        }
       })
-        let movementDistance = 20
-        if (this.isEnemy) movementDistance = -20
-
-        tl.to(this.position, {
-          x: this.position.x - movementDistance
-        })
-          .to(this.position, {
-            x: this.position.x + movementDistance * 2,
-            duration: 0.1,
-            onComplete: () => {
-              // Enemy actually gets hit
-              audio.tackleHit.play()
-              gsap.to(healthBar, {
-                width: recipient.health + '%'
-              })
-              renderedSprites.splice(1, 0, smoke)
-              gsap.to(smoke.position, {
-                x: recipient.position.x-35,
-                y: recipient.position.y-45,
-                onComplete: () => {
-                  renderedSprites.splice(1, 1)
-                }
-              })
-
-              gsap.to(recipient.position, {
-                x: recipient.position.x + 10,
-                yoyo: true,
-                repeat: 5,
-                duration: 0.08
-              })
-
-              gsap.to(recipient, {
-                opacity: 0,
-                repeat: 5,
-                yoyo: true,
-                duration: 0.08
-              })
-              
-            }
-          })
-          .to(this.position, {
-            x: this.position.x
-          })
-      break
-
-      case 'Waterspark':
-        audio.initWaterspark.play()
-        const watersparkImg = new Image()
-        watersparkImg.src = './img/powers/EnergyBall.png'
-        const waterspark = new Sprite({
-          position: {
-            x: this.position.x,
-            y: this.position.y
-          },
-          image: watersparkImg,
-          frames: {
-            max: 4,
-            hold: 10
-          },
-          animate: true,
-          rotation
-        })
-        renderedSprites.splice(1, 0, waterspark)
-
-        gsap.to(waterspark.position, {
-          x: recipient.position.x,
-          y: recipient.position.y,
-          onComplete: () => {
-            // Enemy actually gets hit
-            audio.fireballHit.play()
-            gsap.to(healthBar, {
-              width: recipient.health + '%'
-            })
-
-            gsap.to(recipient.position, {
-              x: recipient.position.x + 10,
-              yoyo: true,
-              repeat: 5,
-              duration: 0.08
-            })
-
-            gsap.to(recipient, {
-              opacity: 0,
-              repeat: 5,
-              yoyo: true,
-              duration: 0.08
-            })
-            renderedSprites.splice(1, 1)
-          }
-        })
-      break
-    }
+      .to(this.position, { x: startX })
   }
 }
 
